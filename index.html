@@ -40,12 +40,66 @@ section{margin-top:23px}#summary{margin:0 0 9px;color:var(--sub);font-size:.9rem
 const byId = id => document.getElementById(id);
 const query = byId("query"), matches = byId("matches"), detail = byId("detail");
 const normalize = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-const books = JSON.parse(byId("catalog-data").textContent).map(([title,author,category,url,status]) => {
+const indexBooks = rows => rows.map(([title,author,category,url,status]) => {
   const t=normalize(title), a=normalize(author);
   return {title,author,category,url,status,t,a,words:[...t.split(" "),...a.split(" ").filter(Boolean)]};
 });
+let books = indexBooks(JSON.parse(byId("catalog-data").textContent));
 let selected=null, suggestions=[], visible=0;
-byId("count").textContent = books.length.toLocaleString("pt-BR")+" PDFs para consulta";
+const setCount = (backup=false) => {
+  byId("count").textContent = books.length.toLocaleString("pt-BR")+
+    (backup?" PDFs na cópia de segurança":" PDFs para consulta");
+};
+setCount();
+
+const feedUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRHJJvt8t5DVSzEvnqMyqpUgZty1vUk5Tm0IfNzSILri_3cMyycZVipip6H1o_HgpUG6tLMBNEeNiH1/pub?gid=718062114&single=true&output=csv";
+function parseCsv(text){
+  const rows=[];
+  let row=[], field="", quoted=false;
+  for(let i=0;i<text.length;i++){
+    const char=text[i];
+    if(char==='"'){
+      if(quoted&&text[i+1]==='"'){field+='"';i++;}
+      else quoted=!quoted;
+    }else if(!quoted&&(char===","||char==="\n"||char==="\r")){
+      row.push(field);field="";
+      if(char!==","){
+        if(char==="\r"&&text[i+1]==="\n")i++;
+        rows.push(row);row=[];
+      }
+    }else field+=char;
+  }
+  if(quoted)throw new Error("CSV incompleto");
+  if(row.length||field){row.push(field);rows.push(row);}
+  return rows;
+}
+async function loadCatalog(){
+  const timeout=new AbortController();
+  const deadline=setTimeout(()=>timeout.abort(),12000);
+  try{
+    const response=await fetch(feedUrl,{cache:"no-cache",credentials:"omit",signal:timeout.signal});
+    if(!response.ok)throw new Error("Catálogo indisponível");
+    const [header,...rows]=parseCsv((await response.text()).replace(/^\uFEFF/,""));
+    if(header?.join("|")!=="Título|Autor|Categoria|Subcategoria|Link do PDF")throw new Error("Formato inesperado");
+    const byFile=new Map();
+    for(const [title,author,category,subcategory,url] of rows){
+      const link=url?.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)\//);
+      if(!title?.trim()||!link)continue;
+      const label=category==="Cristão"?subcategory:[category,subcategory].filter(Boolean).join(" · ");
+      byFile.set(link[1],[title,author||"",label||"",url,""]);
+    }
+    if(!byFile.size)throw new Error("Catálogo sem registros válidos");
+    books=indexBooks([...byFile.values()]);
+    setCount();
+    const activeMatch=matches.contains(document.activeElement);
+    suggestions=search(query.value);
+    if(!activeMatch)render();
+  }catch{
+    setCount(true);
+  }finally{
+    clearTimeout(deadline);
+  }
+}
 
 function distance(a,b){
   let older=[], previous=Array.from({length:b.length+1},(_,i)=>i);
@@ -170,6 +224,7 @@ byId("share").addEventListener("click",async()=>{
   }
 });
 refresh();
+loadCatalog();
 </script>
 </body>
 </html>
