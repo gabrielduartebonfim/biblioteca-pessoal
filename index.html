@@ -21,7 +21,7 @@ section{margin-top:23px}#summary{margin:0 0 9px;color:var(--sub);font-size:.9rem
 </style>
 </head>
 <body>
-<header><div class="wrap hero"><h1>Biblioteca Pessoal</h1><p id="count"></p></div></header>
+<header><div class="wrap hero"><h1>Biblioteca Pessoal</h1><p id="count" aria-live="polite"></p></div></header>
 <main class="wrap">
 <div class="searchbox">
 <label for="query">Buscar por título ou autor</label>
@@ -48,7 +48,7 @@ let books = indexBooks(JSON.parse(byId("catalog-data").textContent));
 let selected=null, suggestions=[], visible=0;
 const setCount = (backup=false) => {
   byId("count").textContent = books.length.toLocaleString("pt-BR")+
-    (backup?" PDFs na cópia de segurança":" PDFs para consulta");
+    (backup?" livros catalogados (cópia de segurança)":" livros catalogados no acervo");
 };
 setCount();
 
