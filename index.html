@@ -70,7 +70,7 @@ for(const id of ["list","shelf"])byId(id).onclick=()=>setMode(id);
 setMode(mode);
 collection.onchange=refresh;
 const packs=new Map(),keys=new Map();
-const coverVersion=Math.floor(Date.now()/600000);
+const coverVersion="1568-"+Math.floor(Date.now()/600000);
 const coverIndex=fetch("./capas.json?v="+coverVersion).then(r=>r.json()).catch(()=>({}));
 async function displayCover(el){
  const id=el.dataset.file;
